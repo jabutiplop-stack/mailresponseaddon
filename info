@@ -1,0 +1,78 @@
+
+## 6) Example n8n webhook response
+
+Your n8n workflow should accept POST JSON like:
+
+```json
+{
+  "provider": "gmail",
+  "subject": "Re: Umowa",
+  "body": "<full plain text of email>",
+  "from": "john@example.com",
+  "url": "https://mail.google.com/mail/u/0/#inbox/…"
+}
+```
+
+And return:
+
+```json
+{ "suggestion": "Cześć! Dzięki za wiadomość. Załączam…" }
+```
+
+If you return a string body instead of JSON, the extension will try to use it directly.
+
+---
+
+## 7) Installation
+
+1. Create a folder, e.g. `email-reply-suggestion-helper`.
+2. Add the files above into it. Create an `icons/` folder with placeholder PNGs (16/48/128 px) or remove the `icons` section from `manifest.json`.
+3. Chrome → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the folder.
+4. Open **Options** for the extension and paste your n8n webhook URL.
+5. Open Gmail or Outlook Web and click a message. The panel should appear at bottom-right.
+
+---
+
+## 8) Notes & Tweaks
+
+* **Selectors can change** when Google/Microsoft update the UI. If the panel doesn’t populate, inspect the page and update selectors in `content.js` (`readGmailOpenEmail()` / `readOutlookOpenEmail()`).
+* **Security/Privacy**: Only the minimal email data (subject/body/from) is sent to the webhook. If you need redaction, do it in `content.js` before `fetch()`.
+* **Rate limiting**: You can debounce calls or add a manual “Fetch” button if suggestions should only be pulled on demand.
+* **Force Polish labels**: Buttons already use PL labels. Adjust tooltips/selectors for other languages if needed.
+* **Add providers**: Duplicate the helper trio `isX()/readX()/insertAndSendX()` with host-specific selectors.
+
+---
+
+## 9) Super-fast Prototype (Userscript for Tampermonkey)
+
+If you don’t want a full extension yet, use this userscript. Install Tampermonkey, then create a new script with the code below and change `WEBHOOK_URL`.
+
+```javascript
+// ==UserScript==
+// @name         Email Reply Suggestion Helper (Userscript)
+// @namespace    ersh
+// @version      0.1
+// @match        https://mail.google.com/*
+// @match        https://outlook.office.com/*
+// @match        https://outlook.live.com/*
+// @grant        GM_xmlhttpRequest
+// @connect      *
+// ==/UserScript==
+
+(function() {
+  const WEBHOOK_URL = 'https://your-n8n.example/webhook/auto-reply';
+
+  const panelId = 'ersh-panel';
+  function el(id){ return document.getElementById(id); }
+
+  function create(tag, attrs={}, html=''){
+    const e = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));
+    if (html) e.innerHTML = html;
+    return e;
+  }
+
+  function css(){
+    const s = create('style');
+    s.textContent = `#${panelId}{position:fixed;bottom:20px;right:20px;width:360px;background:#fff;border:1px solid #ddd;box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:12px;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;z-index:2147483647}#${panelId}.hidden{display:none}#ersh-header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f6f7f9;border-bottom:1px solid #eee}#ersh-title{font-weight:600;font-size:14px}#ersh-close{background:transparent;border:0;font-size:18px;cursor:pointer}#ersh-body{padding:12px}#ersh-status{color:#666;font-size:12px;margin-bottom:8px}#ersh-suggestion{white-space:pre-wrap;font-size:14px;lin
+```
